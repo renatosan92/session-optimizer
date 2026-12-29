@@ -204,6 +204,7 @@ test('check lists done items without a label', (t) => {
 
 test('ordinary notes about passwords and tokens are not reported as keys', () => {
   for (const text of [
+    "var DATA_API_KEY = '.data-api';",
     'Login shows "password: incorrect."', 'password: required field', 'password=req.body.password',
     'access_token: refreshed', 'const user_token = getToken()', 'api_token=user.session.token',
   ]) assert.deepEqual(findSecrets(text), [], text);

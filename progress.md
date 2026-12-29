@@ -66,6 +66,7 @@ and saved before it ends.
 - privacy-checker agent, for before a project is shared, with a search that never prints a secret (checked: `node --test`
   with planted passwords in files, commit messages and deleted files. 0.13.1 with the real model on Windows: found all planted secrets and
   showed none. Loosely written passwords since 0.13.2: only `node --test`)
+- The key search does not take Bootstrap's `DATA_API_KEY` for a key (checked: `node --test`)
 
 ## In progress
 

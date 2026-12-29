@@ -21,8 +21,6 @@ claude plugin marketplace add renatosan92/session-optimizer
 claude plugin install session-optimizer@session-optimizer
 ```
 
-While this repository is private, git must be signed in to a GitHub account that can read it.
-
 **Coming from session-memory?** That was this plugin's name before version 0.11. Uninstall the old one first, so
 that the two do not run side by side. Everything it saved is found again: it stays in the `.session-memory`
 folder in your home folder, and projects need no change. The commands now start with `/session-optimizer:`.

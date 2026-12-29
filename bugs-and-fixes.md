@@ -13,6 +13,15 @@
 **Seen:** 1
 -->
 
+## 2026-12-29: Bootstrap's code is reported as a leaked key
+
+**Symptom:** `privacy` on a website that uses Bootstrap listed "token or secret" in `bootstrap.js` in the git history.
+**Root cause:** `DATA_API_KEY = '.data-api'` has the name of a key. Its value is a selector, which was not on the list of harmless values.
+**Fix:** a value of a dot and lower-case words only is not reported for names that end in `_token`, `_secret` or `_api_key`.
+**Files:** scripts/secrets.mjs
+**Proof:** `node --test`, with that line in the test of harmless text. It fails without the fix.
+**Seen:** 1
+
 ## 2026-12-27: the news of an update lists merges, and private-looking files go unmentioned
 
 **Symptom:** after an update, "Merge remote-tracking branch" was listed three times. The privacy-checker did not say that it had

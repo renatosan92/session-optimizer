@@ -1,7 +1,7 @@
 {
   "name": "session-optimizer",
   "description": "Plain-text project memory: keeps progress, sessions, bugs and an undo log, and helps Claude plan, build, test, debug and review.",
-  "version": "0.15.5",
+  "version": "0.15.6",
   "author": { "name": "renatosan92" },
   "repository": "https://github.com/renatosan92/session-optimizer",
   "license": "MIT",

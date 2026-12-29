@@ -12,6 +12,14 @@
 **Files:** the ones that matter for the next step.
 -->
 
+## 2026-12-29: the repository is public, and a false alarm about Bootstrap
+
+**Done:** the repository is public. `privacy` took Bootstrap's `DATA_API_KEY` for a
+key. 0.15.6 corrects that. The README no longer says that the repository is private.
+**State now:** `node --test` passes on Linux.
+**Next:** everything that is pushed is public at once, so check it for private details first.
+**Files:** `scripts/secrets.mjs`, `tests/memory.test.mjs`, `README.md`.
+
 ## 2026-12-27: the comments are out of the code
 
 **Done:** 0.15.5 removes the comments from the scripts, bridges, tests, viewer and workflow. A comparison of the parsed code

@@ -58,6 +58,7 @@ function isHarmless(kind, match) {
   if (PLACEHOLDER.test(value)) return true;
   if (kind === 'password in an address') return /^(?:pass|password|passwd|pwd|secret|\*+)$/i.test(value);
   if (!GENERIC.has(kind)) return false;
+  if (kind === 'token or secret' && /^\.[a-z]+(?:-[a-z]+)*$/.test(value)) return true;
   if (CODE.test(value) || match.input[match.index + match[0].length] === '(') return true;
   const separator = match.input.slice(0, match.index).match(/[=:](?=[^=:]*$)/)?.[0];
   return separator === ':' && /^[a-z-]+$/i.test(value);
