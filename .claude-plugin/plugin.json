@@ -1,0 +1,18 @@
+{
+  "name": "session-optimizer",
+  "description": "Plain-text project memory: keeps progress, sessions, bugs and an undo log, and helps Claude plan, build, test, debug and review.",
+  "version": "0.15.5",
+  "author": { "name": "renatosan92" },
+  "repository": "https://github.com/renatosan92/session-optimizer",
+  "license": "MIT",
+  "agents": [
+    "./agents/reviewer/agent.md",
+    "./agents/builder/agent.md",
+    "./agents/rewriter/agent.md",
+    "./agents/history-finder/agent.md",
+    "./agents/cost-checker/agent.md",
+    "./agents/simplifier/agent.md",
+    "./agents/slop-checker/agent.md",
+    "./agents/privacy-checker/agent.md"
+  ]
+}

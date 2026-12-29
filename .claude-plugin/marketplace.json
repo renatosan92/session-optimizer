@@ -1,0 +1,12 @@
+{
+  "name": "session-optimizer",
+  "description": "Plain-text project memory for Claude Code",
+  "owner": { "name": "renatosan92" },
+  "plugins": [
+    {
+      "name": "session-optimizer",
+      "description": "Loads progress, the last session and known bugs at the start, and reminds Claude to save them.",
+      "source": "./"
+    }
+  ]
+}

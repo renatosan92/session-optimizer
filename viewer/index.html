@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Optimizer</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfbf9; --field: #fff; --ink: #1d2420; --soft: #5c6761; --line: #dfe3df; --mark: #0b6e4f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151816; --field: #1d211f; --ink: #e6eae7; --soft: #9ca7a1; --line: #323834; --mark: #6fcfa8; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  header, main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  h1 { font-size: 1.1rem; margin: 0 auto 0 0; }
+  select, input, button { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; }
+  input { flex: 1 1 14rem; min-width: 0; }
+  select { max-width: 100%; }
+  nav { flex-basis: 100%; display: flex; gap: .25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--soft); cursor: pointer; white-space: nowrap; }
+  nav button[aria-current] { color: var(--ink); border-color: var(--mark); }
+  :focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+  article { max-width: 46rem; padding: 0 0 1.25rem; }
+  article + article { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+  article h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+  .about { color: var(--soft); font-size: .875rem; margin: 0; overflow-wrap: anywhere; }
+  pre, .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .4rem 0 0; }
+  pre { font: 14px/1.5 ui-monospace, Consolas, monospace; }
+  dl { display: grid; grid-template-columns: fit-content(24rem) 1fr; gap: .5rem 1.5rem; margin: 0; }
+  dt { font-weight: 600; overflow-wrap: anywhere; }
+  summary { color: var(--mark); cursor: pointer; font-size: .875rem; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .lines { white-space: pre-line; }
+  .row { display: grid; grid-template-columns: 11rem 5.5rem 1fr; gap: .75rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+  .row > * { min-width: 0; overflow-wrap: anywhere; }
+  .row span { color: var(--soft); font-size: .875rem; }
+  @media (max-width: 40rem) { .row { grid-template-columns: 1fr 1fr; gap: 0 .75rem; } .row > :last-child { grid-column: 1 / -1; } dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: .75rem; } }
+</style>
+<header>
+  <h1>Session Optimizer</h1>
+  <select id="project" aria-label="Project"></select>
+  <input id="query" type="search" placeholder="Search this project" aria-label="Search this project">
+  <nav id="views" aria-label="Views"></nav>
+</header>
+<main id="main" aria-live="polite"></main>
+<script>
+  const [key, first] = location.hash.slice(1).split('.');
+  const $ = (id) => document.getElementById(id);
+  const LABELS = { ask: 'You asked', reply: 'AI replied', edit: 'Edited', read: 'Read', run: 'Ran', fail: 'Failed', tool: 'Used' };
+  const VIEWS = { Summaries: summaries, Activity: activity, Notes: notes, Team: team, Rewrite: rewrite, Status: status };
+  const isThere = { Team: () => overview?.team, Rewrite: () => overview?.rewrite };
+  const REFRESH_EVERY = 5000;
+  let view = 'Summaries';
+  let overview;
+  let shown = '';
+
+  function make(tag, className, ...content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.append(...content);
+    return element;
+  }
+  const time = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const sentence = (text) => text[0].toUpperCase() + text.slice(1);
+  const message = (text) => [make('p', 'about', text)];
+
+  function summaries() {
+    if (!overview.summaries.length) return message('No summaries yet. The first one is written after about 25 actions, or when a session ends.');
+    return overview.summaries.map(({ t, type, title, text, files }) => make('article', '',
+      make('h2', '', title),
+      make('p', 'about', [type, time(t), ...(files ?? [])].join(' · ')),
+      make('p', 'text', text)));
+  }
+  function activity() {
+    if (!overview.activity.length) return message('Nothing has been recorded for this project on this computer.');
+    return overview.activity.map(({ t, k, x, e, r }) => make('div', 'row',
+      make('span', '', time(t)),
+      make('span', '', LABELS[k] ?? k),
+      make('div', '', e ? `${x} (${e})` : x, ...(r ? [output(r)] : []))));
+  }
+  function output(id) {
+    const text = make('pre', '', 'Loading');
+    const details = make('details', '', make('summary', '', 'Full output'), text);
+    details.addEventListener('toggle', async () => {
+      if (!details.open) return;
+      try {
+        text.textContent = await get(`/result?project=${$('project').value}&id=${id}`);
+      } catch (error) {
+        text.textContent = error.reason ?? 'The viewer has stopped.';
+      }
+    });
+    return details;
+  }
+  function team() {
+    if (!overview.team.length) return message('Nobody else has shared notes about this project yet.');
+    return overview.team.map(({ member, t, from, title, text }) => make('article', '',
+      make('h2', '', title),
+      make('p', 'about', [member, from, t && (t.length === 10 ? t : time(t))].filter(Boolean).join(' · ')),
+      make('p', 'text', text)));
+  }
+  function rewrite() {
+    const { history, tokens } = overview.rewrite;
+    const last = (step) => history.findLast((entry) => entry.step === step);
+    const start = last('start');
+    const seal = last('seal');
+    const strength = last('strength');
+    const run = history.slice(history.findLastIndex(({ step }) => step === 'check'));
+    const results = seal ? new Map(run.filter(({ step }) => step === 'result').map(({ name, passed }) => [name, passed])) : new Map();
+    const isRunning = run[0]?.step === 'check' && run.at(-1).step !== 'checked';
+    const states = (name) => (results.has(name) ? (results.get(name) ? 'Passes' : 'Fails') : isRunning ? 'Waiting' : 'Not run yet');
+    const lines = [
+      start && ['Started', time(start.t)],
+      start && ['Size', `${tokens.toLocaleString()} tokens so far. The original has ${start.tokens.toLocaleString()} in ${start.files} source ${start.files === 1 ? 'file' : 'files'}.`],
+      strength && ['Trial of the checks', `They noticed ${strength.tried - strength.missed} of ${strength.tried} small breaks in the original.`],
+      ['Checks', seal ? `${seal.checks.length} sealed on ${time(seal.t)}${isRunning ? '. Running now.' : ''}` : 'Not sealed yet'],
+      ...(seal?.checks ?? []).map((name) => [name, states(name)]),
+      ...history.filter(({ step }) => step === 'checked').map(({ t, passed, of }) => [`Run at ${time(t)}`, `${passed} of ${of} passed`]).reverse(),
+    ].filter(Boolean);
+    return [make('dl', '', ...lines.flatMap(([name, state]) => [make('dt', '', name), make('dd', '', state)]))];
+  }
+  function notes() {
+    if (!overview.notes.length) return message('claude-mem\'s history has no notes files. Choose a project to see its notes.');
+    return overview.notes.map(({ name, text }) => make('article', '',
+      make('h2', '', name),
+      make('pre', '', text.replace(/<!--[\s\S]*?-->\n*/g, ''))));
+  }
+  function status() {
+    const s = overview.status;
+    if (!s) return message('Old memories, read from claude-mem on this computer.');
+    const tokens = ((s.input ?? 0) + (s.output ?? 0)).toLocaleString();
+    const lines = [
+      ['AI summaries', s.summaries ? `On. ${s.requests ?? 0} requests so far, about ${tokens} tokens.` : 'Off'],
+      s.failedAt && ['Last summary failed', `${time(s.failedAt)}: ${s.error}`],
+      s.facts.length > 0 && ['Learned facts', s.facts.join('\n')],
+      ['Search by meaning', s.meaning ? 'On' : 'Off'],
+      ['Full output of commands', sentence(s.results)],
+      ['Cloud sync', s.sync ? `On. ${s.syncedAt ? `Last sent ${time(s.syncedAt)}.` : 'Nothing sent yet.'}` : 'Off'],
+      s.syncError && ['Last sync failed', s.syncError],
+      ['Sharing with other people', sentence(s.share)],
+      ['Telegram', sentence(s.telegram)],
+    ].filter(Boolean);
+    return [make('dl', '', ...lines.flatMap(([name, state]) => [make('dt', '', name), make('dd', 'lines', state)]))];
+  }
+  function matches(found) {
+    if (!found.length) return message('No matches. Try fewer words, or another word for the same thing.');
+    return found.map(({ from, t, text }) => make('article', '',
+      make('p', 'about', [LABELS[from] ?? from, t && time(t)].filter(Boolean).join(' · ')),
+      make('p', 'text', text)));
+  }
+
+  async function get(address) {
+    const answer = await fetch(address, { headers: { 'x-key': key } });
+    if (answer.ok) return answer.json();
+    const reason = await answer.text();
+    throw Object.assign(new Error(reason), answer.status === 403 ? {} : { reason });
+  }
+  function showError({ reason }) {
+    shown = '';
+    $('main').replaceChildren(...message(reason
+      ? `This could not be loaded: ${reason}`
+      : 'The viewer has stopped. Ask Claude to open the memory viewer again.'));
+  }
+  function draw(content, current) {
+    $('main').replaceChildren(...content);
+    for (const button of $('views').children) {
+      button.hidden = Boolean(isThere[button.textContent] && !isThere[button.textContent]());
+      if (button.textContent === current) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+  }
+  async function refresh(force) {
+    const project = $('project').value;
+    const query = $('query').value.trim();
+    const isStale = () => project !== $('project').value || query !== $('query').value.trim();
+    try {
+      const next = await get(query ? `/search?project=${project}&q=${encodeURIComponent(query)}` : `/overview?project=${project}`);
+      if (isStale()) return;
+      const text = JSON.stringify(next);
+      if (!force && (text === shown || document.querySelector('details[open]'))) return;
+      shown = text;
+      if (query) return draw(matches(next), null);
+      overview = next;
+      if (isThere[view] && !isThere[view]()) view = 'Summaries';
+      draw(VIEWS[view](), view);
+    } catch (error) {
+      if (!isStale()) showError(error);
+    }
+  }
+
+  for (const name of Object.keys(VIEWS)) {
+    const button = make('button', '', name);
+    button.addEventListener('click', () => { view = name; $('query').value = ''; refresh(true); });
+    $('views').append(button);
+  }
+  let typing;
+  $('query').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => refresh(true), 250); });
+  $('project').addEventListener('change', () => refresh(true));
+  get('/projects').then((projects) => {
+    for (const { id, name, root } of projects) {
+      const option = make('option', '', name);
+      option.value = id;
+      option.title = root;
+      option.selected = id === first;
+      $('project').append(option);
+    }
+    refresh(true);
+    setInterval(() => { if (!document.hidden) refresh(false); }, REFRESH_EVERY);
+  }).catch(showError);
+</script>
+</html>
